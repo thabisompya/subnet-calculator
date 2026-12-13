@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>IPv4 Subnet &amp; VLSM Calculator</title>
+  <meta name="description" content="Work out network, broadcast and host ranges for any IPv4 subnet, and plan VLSM address schemes.">
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --ink: #1b2430;
+      --muted: #5b6677;
+      --line: #dde3ea;
+      --accent: #1f5fa8;
+      --accent-soft: #e8f0fa;
+      --error: #b42318;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #11161d; --card: #19212b; --ink: #e6ebf1; --muted: #9aa6b5;
+        --line: #2b3644; --accent: #6fa8e8; --accent-soft: #1d2b3c; --error: #f97066;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: var(--bg); color: var(--ink);
+      font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    header, main, footer { max-width: 880px; margin: 0 auto; padding: 0 20px; }
+    header { padding-top: 40px; padding-bottom: 8px; }
+    h1 { font-size: 1.75rem; margin: 0 0 4px; letter-spacing: -0.01em; }
+    header p { margin: 0; color: var(--muted); }
+    section {
+      background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+      padding: 24px; margin: 24px 0;
+    }
+    h2 { font-size: 1.15rem; margin: 0 0 4px; }
+    .hint { color: var(--muted); margin: 0 0 16px; font-size: 0.95rem; }
+    form { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-start; }
+    input, textarea {
+      font: inherit; font-family: var(--mono); color: var(--ink); background: var(--bg);
+      border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; flex: 1 1 260px;
+    }
+    textarea { min-height: 120px; resize: vertical; width: 100%; flex-basis: 100%; }
+    input:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+    button {
+      font: inherit; font-weight: 600; color: #fff; background: var(--accent);
+      border: 0; border-radius: 8px; padding: 10px 18px; cursor: pointer;
+    }
+    @media (prefers-color-scheme: dark) { button { color: #0d1117; } }
+    .examples { margin-top: 10px; font-size: 0.9rem; color: var(--muted); }
+    .examples button {
+      background: var(--accent-soft); color: var(--accent); font-weight: 500;
+      font-family: var(--mono); padding: 3px 8px; margin: 2px 4px 2px 0; font-size: 0.85rem;
+    }
+    .error { color: var(--error); margin-top: 14px; font-weight: 500; }
+    .result { margin-top: 20px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th { color: var(--muted); font-weight: 500; width: 38%; }
+    td { font-family: var(--mono); word-break: break-word; }
+    .plan { font-size: 0.88rem; }
+    .plan th { width: auto; font-size: 0.82rem; white-space: nowrap; }
+    .plan td { white-space: nowrap; word-break: normal; }
+    .plan td:first-child { font-family: inherit; font-weight: 600; }
+    /* On narrow screens each subnet becomes its own block of label/value rows */
+    @media (max-width: 640px) {
+      .plan thead { display: none; }
+      .plan, .plan tbody, .plan tr, .plan td { display: block; width: 100%; }
+      .plan tr { border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; margin-bottom: 10px; }
+      .plan td { border: 0; padding: 4px 0; display: flex; justify-content: space-between; gap: 12px; }
+      .plan td::before { content: attr(data-label); color: var(--muted); font-family: system-ui, sans-serif; font-weight: 400; }
+      .plan td:first-child { font-size: 1rem; }
+      .plan td:first-child::before { content: none; }
+    }
+    .scroll { overflow-x: auto; }
+    .summary { margin: 12px 0 0; color: var(--muted); font-size: 0.95rem; }
+    footer { color: var(--muted); font-size: 0.85rem; padding-bottom: 40px; }
+    footer a { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>IPv4 Subnet &amp; VLSM Calculator</h1>
+    <p>Work out any subnet's range, or plan an address scheme sized to each department.</p>
+  </header>
+
+  <main>
+    <section aria-labelledby="calc-title">
+      <h2 id="calc-title">Subnet calculator</h2>
+      <p class="hint">Enter an address with a prefix or a mask.</p>
+      <form id="calc-form">
+        <input id="calc-input" value="192.168.10.70/27" aria-label="Address with prefix or mask" autocomplete="off" spellcheck="false">
+        <button type="submit">Calculate</button>
+      </form>
+      <div class="examples">Try:
+        <button type="button" data-example="10.20.30.40 255.255.240.0">10.20.30.40 255.255.240.0</button>
+        <button type="button" data-example="172.16.5.130/25">172.16.5.130/25</button>
+        <button type="button" data-example="169.254.12.7/16">169.254.12.7/16</button>
+      </div>
+      <div id="calc-error" class="error" role="alert" hidden></div>
+      <div id="calc-result" class="result"></div>
+    </section>
+
+    <section aria-labelledby="vlsm-title">
+      <h2 id="vlsm-title">VLSM planner</h2>
+      <p class="hint">Give the address block, then one subnet per line with the number of hosts it needs. The largest subnets are placed first so each starts on a valid boundary.</p>
+      <form id="vlsm-form">
+        <input id="vlsm-base" value="192.168.10.0/24" aria-label="Address block to divide" autocomplete="off" spellcheck="false">
+        <textarea id="vlsm-reqs" aria-label="Subnets and hosts needed" spellcheck="false">Sales, 50
+Admin, 20
+IT, 10
+Management, 4</textarea>
+        <button type="submit">Plan subnets</button>
+      </form>
+      <div id="vlsm-error" class="error" role="alert" hidden></div>
+      <div id="vlsm-result" class="result"></div>
+    </section>
+  </main>
+
+  <footer>
+    Built by Thabiso Mpya as part of a networking portfolio. Source on GitHub.
+  </footer>
+
+  <script src="subnet.js"></script>
+  <script>
+    (function () {
+      const $ = (id) => document.getElementById(id);
+      const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+      const num = (n) => n.toLocaleString('en-ZA');
+
+      // "192.168.10.1" to "192.168.10.62" -> "192.168.10.1 – .62"
+      function shortRange(first, last) {
+        const a = first.split('.');
+        const b = last.split('.');
+        let same = 0;
+        while (same < 3 && a[same] === b[same]) same++;
+        return same === 0 ? `${first} – ${last}` : `${first} – .${b.slice(same).join('.')}`;
+      }
+
+      function showError(box, message) {
+        box.textContent = message;
+        box.hidden = !message;
+      }
+
+      function runCalc() {
+        const out = $('calc-result');
+        try {
+          const r = Subnet.calculate($('calc-input').value);
+          const rows = [
+            ['Network', `${r.network}/${r.prefix}`],
+            ['Subnet mask', r.mask],
+            ['Wildcard mask', r.wildcard],
+            ['First usable host', r.firstHost],
+            ['Last usable host', r.lastHost],
+            ['Broadcast', r.broadcast || 'None (/31 and /32 have no broadcast)'],
+            ['Usable hosts', num(r.usableHosts)],
+            ['Total addresses', num(r.totalAddresses)],
+            ['Address type', r.type],
+            ['Address in binary', r.binaryAddress],
+            ['Mask in binary', r.binaryMask],
+          ];
+          out.innerHTML = '<table>' + rows.map(([k, v]) => `<tr><th scope="row">${k}</th><td>${esc(v)}</td></tr>`).join('') + '</table>';
+          showError($('calc-error'), '');
+        } catch (err) {
+          out.innerHTML = '';
+          showError($('calc-error'), err.message);
+        }
+      }
+
+      function runVlsm() {
+        const out = $('vlsm-result');
+        try {
+          const plan = Subnet.planVlsm($('vlsm-base').value, Subnet.parseRequirements($('vlsm-reqs').value));
+          const head = '<thead><tr><th>Subnet</th><th>Hosts needed</th><th>Network</th><th>Usable range</th><th>Broadcast</th><th>Spare</th></tr></thead>';
+          const body = plan.allocations.map((a) => `<tr>
+            <td>${esc(a.name)}</td>
+            <td data-label="Hosts needed">${num(a.hostsNeeded)}</td>
+            <td data-label="Network">${a.cidr}</td>
+            <td data-label="Usable range">${shortRange(a.firstHost, a.lastHost)}</td>
+            <td data-label="Broadcast">${a.broadcast || '–'}</td>
+            <td data-label="Spare">${num(a.spareHosts)}</td></tr>`).join('');
+          const left = plan.nextFree
+            ? `${num(plan.addressesLeft)} addresses left in ${plan.base}, starting at ${plan.nextFree}.`
+            : `${plan.base} is completely used.`;
+          out.innerHTML = `<div class="scroll"><table class="plan">${head}<tbody>${body}</tbody></table></div><p class="summary">${left}</p>`;
+          showError($('vlsm-error'), '');
+        } catch (err) {
+          out.innerHTML = '';
+          showError($('vlsm-error'), err.message);
+        }
+      }
+
+      $('calc-form').addEventListener('submit', (e) => { e.preventDefault(); runCalc(); });
+      $('vlsm-form').addEventListener('submit', (e) => { e.preventDefault(); runVlsm(); });
+      document.querySelectorAll('[data-example]').forEach((b) => b.addEventListener('click', () => {
+        $('calc-input').value = b.dataset.example;
+        runCalc();
+      }));
+
+      runCalc();
+      runVlsm();
+    })();
+  </script>
+</body>
+</html>
