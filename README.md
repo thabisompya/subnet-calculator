@@ -11,7 +11,7 @@ A browser tool for two everyday networking jobs:
 
 ## Why I built it
 
-Subnetting is the foundation of network design. I wanted a tool I fully understand, rather than a black box, and one that checks the addressing plan for my [small office network lab](https://github.com/thabisompya/small-office-network-). One of the tests reproduces that plan exactly.
+Subnetting is the foundation of network design. I wanted a tool I fully understand, rather than a black box, and one that checks the addressing plan for my [small office network lab](https://github.com/thabisompya/small-office-network). One of the tests reproduces that plan exactly.
 
 ## Features
 
